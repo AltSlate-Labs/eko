@@ -487,7 +487,7 @@ struct RecordingNowBar: View {
                 Text(recorder.elapsedText)
                     .font(.system(size: 16, weight: .semibold).monospacedDigit())
                     .contentTransition(.numericText())
-                Button { recorder.stop() } label: {
+                Button { recorder.stop("Library") } label: {
                     Label("Stop", systemImage: "stop.fill")
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(.white)

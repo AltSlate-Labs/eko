@@ -29,7 +29,7 @@ open "$DEST/Eko.app"
 
 cat <<MSG
 
-Installed $DEST/Eko.app and launched it (look for the waveform icon in the menu bar).
+Installed $DEST/Eko.app and launched it (look for the mic icon in the menu bar).
 
 First recording: click the icon > Start Recording (or press ⌃⌥⌘R) and approve the two
 macOS prompts: Microphone, then System Audio Recording. They are asked once.

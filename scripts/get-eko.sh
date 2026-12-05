@@ -77,4 +77,4 @@ ditto "$app" "$DEST/$appname"
 xattr -dr com.apple.quarantine "$DEST/$appname" 2>/dev/null || true
 hdiutil detach -quiet "$MNT"
 open "$DEST/$appname"
-echo "Installed $DEST/$appname ($tag). Look for the waveform icon in the menu bar; approve the Microphone and System Audio prompts on the first recording."
+echo "Installed $DEST/$appname ($tag). Look for the mic icon in the menu bar; approve the Microphone and System Audio prompts on the first recording."

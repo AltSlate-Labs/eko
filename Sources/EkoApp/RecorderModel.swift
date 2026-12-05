@@ -59,7 +59,7 @@ final class RecorderModel: ObservableObject {
         Self.current = self
         wireSession()
         hotKey = GlobalHotKey(keyCode: UInt32(kVK_ANSI_R), modifiers: UInt32(cmdKey | optionKey | controlKey)) { [weak self] in
-            self?.toggle()
+            self?.toggle("hot key")
         }
         // A UI-check copy runs next to the real Eko: it must never record a real call (or grab the hot key).
         if ProcessInfo.processInfo.environment["EKO_UI_CHECK_DIR"] != nil { hotKey = nil; return }
@@ -84,9 +84,9 @@ final class RecorderModel: ObservableObject {
         detectedCall = nil
         guard isRecording, !isBusy else { return }
         if autoStopOnCallEnd {
-            stop()
+            stop("call ended (\(app))")
         } else if nudgeOnCall {
-            nudge.show(title: "Call ended", message: "\(app) released the microphone. Stop recording?", primary: "Stop recording", secondary: "Keep going", timeout: 20) { [weak self] in self?.stop() }
+            nudge.show(title: "Call ended", message: "\(app) released the microphone. Stop recording?", primary: "Stop recording", secondary: "Keep going", timeout: 20) { [weak self] in self?.stop("call-ended prompt") }
         }
     }
 
@@ -141,9 +141,9 @@ final class RecorderModel: ObservableObject {
         return s >= 3600 ? String(format: "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60) : String(format: "%02d:%02d", s / 60, s % 60)
     }
 
-    func toggle() {
+    func toggle(_ source: String) {
         guard !isBusy else { return }
-        isRecording ? stop() : start()
+        isRecording ? stop(source) : start()
     }
 
     func start() {
@@ -154,8 +154,10 @@ final class RecorderModel: ObservableObject {
         session.start()
     }
 
-    func stop() {
+    /// `source` says who asked (menu, hot key, URL, …); it goes to the log so a stop is always explained.
+    func stop(_ source: String) {
         guard isRecording, !isBusy else { return }
+        RecordingSession.dlog("stop requested by \(source)")
         isBusy = true
         statusLine = "Saving…"
         session.stop()
@@ -165,7 +167,7 @@ final class RecorderModel: ObservableObject {
     func quit() {
         if isRecording {
             quitAfterStop = true
-            stop()
+            stop("quit")
         } else {
             NSApp.terminate(nil)
         }
