@@ -205,8 +205,8 @@ struct ChatView: View {
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 8)
-            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.card))
-            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Theme.hairline))
+            .background(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous).fill(Theme.card))
+            .overlay(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous).strokeBorder(Theme.hairline))
             Text("Sends this call's transcript text and your question to Gemini. No audio is sent.")
                 .font(.caption).foregroundStyle(Theme.tertiary)
         }
@@ -237,7 +237,7 @@ private struct Bubble: View {
                     .font(.system(size: 14))
                     .textSelection(.enabled)
                     .padding(.horizontal, 14).padding(.vertical, 9)
-                    .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.accent.opacity(0.13)))
+                    .background(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous).fill(Theme.accent.opacity(0.13)))
             }
         } else {
             VStack(alignment: .leading, spacing: 6) {

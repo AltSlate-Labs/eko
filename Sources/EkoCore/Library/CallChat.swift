@@ -46,7 +46,8 @@ public enum CallChat {
     Rules:
     - Use only the transcript. If it does not contain the answer, say "The call doesn't cover that." and stop.
     - If the question is not about this call, say "I can only answer questions about this call."
-    - After each claim, cite the timestamp [hh:mm:ss] of the transcript line it comes from.
+    - After each claim, cite the timestamp of the transcript line it comes from, copied exactly as written there, \
+    e.g. [00:48:38]. Several lines: [00:11:00] [00:12:19].
     - Be brief: a few sentences or a short list. Plain text, no Markdown headings or bold.
     - Write in English, Roman script only, never Devanagari. Keep names and Hindi terms as spoken, romanised.
     - Spell names and terms as in this list: {{names}}

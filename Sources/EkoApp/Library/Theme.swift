@@ -2,42 +2,45 @@ import AppKit
 import EkoCore
 import SwiftUI
 
-/// One theme for the Library: graphite neutrals and a single accent, the coral of Eko's recording dot.
-/// Everything else is primary / secondary / tertiary text and quiet fills, so the accent always means
+/// One theme for the Library, after tdd.cat ("The Daily Diff"): newsprint paper and ink, serif type, hairline rules
+/// and one accent: oxblood on cream in light mode, brass on warm brown-black in dark mode.
+/// Everything else is ink / soft ink / faint ink and quiet fills, so the accent always means
 /// "Eko did this" (done, playing, you).
 enum Theme {
-    static let nsAccent = NSColor(name: "EkoAccent") { appearance in
-        appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-            ? NSColor(srgbRed: 1.00, green: 0.45, blue: 0.38, alpha: 1)
-            : NSColor(srgbRed: 0.89, green: 0.32, blue: 0.25, alpha: 1)
+    /// A colour from tdd.cat's light and dark palettes ("#rrggbb" or "#rrggbbaa").
+    private static func paper(_ name: String, light: String, dark: String) -> NSColor {
+        NSColor(name: NSColor.Name(name)) { appearance in
+            hex(appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? dark : light)
+        }
     }
+
+    private static func hex(_ s: String) -> NSColor {
+        let v = UInt64(s.dropFirst(), radix: 16) ?? 0
+        let rgba = s.count == 9 ? v : v << 8 | 0xff
+        func c(_ shift: UInt64) -> CGFloat { CGFloat(rgba >> shift & 0xff) / 255 }
+        return NSColor(srgbRed: c(24), green: c(16), blue: c(8), alpha: c(0))
+    }
+
+    static let nsAccent = paper("EkoAccent", light: "#8a1f11", dark: "#dcae6d")
     static let accent = Color(nsColor: nsAccent)
-    /// Supporting text. Stronger than the system's secondary/tertiary label colours, which fade into the
-    /// graphite background in dark mode.
-    static let nsSecondary = NSColor(name: "EkoSecondaryText") { appearance in
-        appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-            ? NSColor(white: 1, alpha: 0.86) : NSColor(white: 0, alpha: 0.70)
-    }
-    static let nsTertiary = NSColor(name: "EkoTertiaryText") { appearance in
-        appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-            ? NSColor(white: 1, alpha: 0.66) : NSColor(white: 0, alpha: 0.54)
-    }
-    /// Backgrounds: near-black in dark mode (the system's graphite greys cut text contrast), white in light.
-    static let nsCanvas = NSColor(name: "EkoCanvas") { appearance in
-        appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-            ? NSColor(srgbRed: 0.07, green: 0.07, blue: 0.08, alpha: 1) : .white
-    }
-    static let nsSidebar = NSColor(name: "EkoSidebar") { appearance in
-        appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-            ? NSColor(srgbRed: 0.11, green: 0.11, blue: 0.12, alpha: 1) : NSColor(white: 0.96, alpha: 1)
-    }
+    /// Dark mode: white main text (titles, values) instead of tdd.cat's parchment, which read too dim.
+    static let nsInk = paper("EkoInk", light: "#1b1a17", dark: "#ffffff")
+    static let ink = Color(nsColor: nsInk)
+    /// Supporting text: soft ink and faint ink, a step stronger than tdd.cat's for small text on screen.
+    static let nsSecondary = paper("EkoSecondaryText", light: "#3a3730", dark: "#ebe5d6")
+    static let nsTertiary = paper("EkoTertiaryText", light: "#686251", dark: "#cbc3ae")
+    /// The sheet (detail) on the page (sidebar).
+    static let nsCanvas = paper("EkoCanvas", light: "#f8f4e8", dark: "#221f19")
+    static let nsSidebar = paper("EkoSidebar", light: "#e7e1d1", dark: "#17150f")
     static let canvas = Color(nsColor: nsCanvas)
     static let sidebar = Color(nsColor: nsSidebar)
     static let secondary = Color(nsColor: nsSecondary)
     static let tertiary = Color(nsColor: nsTertiary)
-    static let card = Color.primary.opacity(0.06)
-    static let hairline = Color.primary.opacity(0.12)
-    static let radius: CGFloat = 12
+    static let card = Color(nsColor: paper("EkoCard", light: "#f8f4e8", dark: "#221f19"))
+    /// Day headers in the call list ("TODAY", "FRIDAY, 20 NOVEMBER"): the accent, small caps, like section heads.
+    static let dayHeader = accent
+    static let hairline = Color(nsColor: paper("EkoHairline", light: "#201e1947", dark: "#d9d0bd38"))
+    static let radius: CGFloat = 4
 }
 
 extension RecordingItem {
@@ -79,8 +82,8 @@ struct AppGlyph: View {
             .font(.system(size: size * 0.42, weight: .medium))
             .foregroundStyle(Theme.secondary)
             .frame(width: size, height: size)
-            .background(RoundedRectangle(cornerRadius: size * 0.3, style: .continuous).fill(Theme.card))
-            .overlay(RoundedRectangle(cornerRadius: size * 0.3, style: .continuous).strokeBorder(Theme.hairline))
+            .background(RoundedRectangle(cornerRadius: 4, style: .continuous).fill(Theme.card))
+            .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous).strokeBorder(Theme.hairline))
     }
 }
 
@@ -149,5 +152,38 @@ struct StatusChip: View {
         case let .failed(error): return error
         case nil: return "No \(label.lowercased()) yet"
         }
+    }
+}
+
+/// Eko's mark: a studio microphone with a small accent "recording" light (drawn on a 64-point grid).
+struct EkoMark: View {
+    var size: CGFloat = 20
+
+    var body: some View {
+        Canvas { context, canvas in
+            let k = canvas.width / 64
+            func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x * k, y: y * k) }
+            let ink = GraphicsContext.Shading.style(Theme.ink)
+            let line = StrokeStyle(lineWidth: 4 * k, lineCap: .round)
+            // Capsule and grille.
+            context.stroke(Path(roundedRect: CGRect(x: 21 * k, y: 4 * k, width: 22 * k, height: 34 * k), cornerRadius: 11 * k),
+                           with: ink, lineWidth: 4 * k)
+            for (y, x0, x1) in [(15.0, 26.0, 38.0), (21, 25, 39), (27, 26, 38)] as [(CGFloat, CGFloat, CGFloat)] {
+                var g = Path(); g.move(to: p(x0, y)); g.addLine(to: p(x1, y))
+                context.stroke(g, with: ink, lineWidth: 2.5 * k)
+            }
+            // Cradle, stem and base.
+            var cradle = Path()
+            cradle.addArc(center: p(32, 30), radius: 19 * k, startAngle: .degrees(180), endAngle: .degrees(0), clockwise: true)
+            context.stroke(cradle, with: ink, style: line)
+            var stand = Path()
+            stand.move(to: p(32, 49)); stand.addLine(to: p(32, 58))
+            stand.move(to: p(22, 59)); stand.addLine(to: p(42, 59))
+            context.stroke(stand, with: ink, style: line)
+            // The recording light.
+            context.fill(Path(ellipseIn: CGRect(x: 45 * k, y: 5 * k, width: 10 * k, height: 10 * k)), with: .color(Theme.accent))
+        }
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
     }
 }

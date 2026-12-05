@@ -177,8 +177,8 @@ struct PlayerBar: View {
         .buttonStyle(.plain)
         .padding(.horizontal, 18)
         .padding(.vertical, 14)
-        .background(RoundedRectangle(cornerRadius: Theme.radius + 4, style: .continuous).fill(Theme.card))
-        .overlay(RoundedRectangle(cornerRadius: Theme.radius + 4, style: .continuous).strokeBorder(Theme.hairline))
+        .background(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous).fill(Theme.card))
+        .overlay(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous).strokeBorder(Theme.hairline))
     }
 
     private var progress: Double {
