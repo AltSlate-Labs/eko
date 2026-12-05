@@ -9,7 +9,10 @@ final class LibraryModel: ObservableObject {
     enum Section: Hashable { case recordings, settings }
     enum Tab: String, CaseIterable { case transcript = "Transcript", summary = "Summary", chat = "Chat" }
 
-    @Published var section: Section = .recordings
+    /// Settings clears the list's selection, so clicking the open call again brings it back.
+    @Published var section: Section = .recordings {
+        didSet { if section == .settings, !selection.isEmpty { selection = [] } }
+    }
     @Published private(set) var items: [RecordingItem] = []
     @Published var filter = LibraryFilter.saved() {
         didSet {
@@ -24,11 +27,11 @@ final class LibraryModel: ObservableObject {
         didSet { UserDefaults.standard.set(sort.rawValue, forKey: "library.sort") }
     }
     @Published var selection = Set<RecordingItem.ID>()
-    /// The recording shown in the detail view (by path), nil for the grid.
+    /// The recording shown on the right (by path), nil when none is open.
     @Published var openedID: String?
     @Published var tab: Tab = .summary
-    /// One player shared by every row in the list, so starting one call stops the other.
-    let listPlayer = Player()
+    /// One player for the list's ▶ buttons and the open call, so only one call plays at a time.
+    let player = Player()
     /// Transcript text by recording id, loaded only while a search is typed.
     private var transcripts: [String: String] = [:]
     private var durations: [String: TimeInterval] = [:]
@@ -64,7 +67,7 @@ final class LibraryModel: ObservableObject {
         watchedFolder = nil
         openedID = nil
         transcripts = [:]
-        listPlayer.stop()
+        player.stop()
     }
 
     func reload() {
@@ -101,6 +104,7 @@ final class LibraryModel: ObservableObject {
         tab = items.first { $0.id == id }?.hasSummary == true ? .summary : .transcript   // summary first when there is one
         openedID = id
         section = .recordings
+        if selection != [id] { selection = [id] }
     }
 
     // MARK: Actions
@@ -123,7 +127,7 @@ final class LibraryModel: ObservableObject {
         alert.addButton(withTitle: "Move to Trash")
         alert.addButton(withTitle: "Cancel")
         guard alert.runModal() == .alertFirstButtonReturn else { return }
-        if let playing = listPlayer.loaded, targets.contains(playing) { listPlayer.stop() }
+        if let playing = player.loaded, targets.contains(playing) { player.stop() }
         var failures: [String] = []
         for url in targets {
             NotesModel.current?.cancel(url)

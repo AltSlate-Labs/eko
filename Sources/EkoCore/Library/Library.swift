@@ -178,22 +178,38 @@ public struct LibraryFilter: Equatable, Codable {
 // MARK: Timestamps in text
 
 public enum Timestamp {
-    /// `[hh:mm:ss]` or `[mm:ss]`, as Eko writes them in transcripts, summaries and chat answers.
-    private static let pattern = try! NSRegularExpression(pattern: #"\[(?:(\d{1,2}):)?(\d{1,2}):(\d{2})\]"#)
+    /// `[hh:mm:ss]` or `[mm:ss]`, as Eko writes them in transcripts, summaries and chat answers. Models also write
+    /// lists, `[00:11:00, 00:12:19]`, and minutes with a leading zero, `[011:00]`; both are accepted.
+    private static let time = #"\d{1,3}(?::\d{2})?:\d{2}"#
+    private static let group = try! NSRegularExpression(pattern: #"\[\s*\#(time)(?:\s*[,;]\s*\#(time))*\s*\]"#)
+    private static let one = try! NSRegularExpression(pattern: #"(\d{1,3})(?::(\d{2}))?:(\d{2})"#)
 
     public struct Match: Equatable {
+        /// The time, with the opening bracket if it is the first in its brackets and the closing one if the last
+        /// (so a single `[hh:mm:ss]` is the whole bracket).
         public var range: NSRange
+        /// The digits only.
+        public var timeRange: NSRange
         public var seconds: TimeInterval
     }
 
     public static func find(in text: String) -> [Match] {
         let ns = text as NSString
-        return pattern.matches(in: text, range: NSRange(location: 0, length: ns.length)).map { m in
-            let h = m.range(at: 1).location == NSNotFound ? 0 : Double(ns.substring(with: m.range(at: 1))) ?? 0
-            let mm = Double(ns.substring(with: m.range(at: 2))) ?? 0
-            let s = Double(ns.substring(with: m.range(at: 3))) ?? 0
-            return Match(range: m.range, seconds: h * 3600 + mm * 60 + s)
+        var out: [Match] = []
+        for g in group.matches(in: text, range: NSRange(location: 0, length: ns.length)) {
+            let times = one.matches(in: text, range: g.range)
+            for (i, m) in times.enumerated() {
+                func n(_ k: Int) -> Double? {
+                    m.range(at: k).location == NSNotFound ? nil : Double(ns.substring(with: m.range(at: k)))
+                }
+                // "1:02:03" is h:m:s; "011:00" or "48:38" is m:s.
+                let seconds = n(2) != nil ? (n(1) ?? 0) * 3600 + n(2)! * 60 + (n(3) ?? 0) : (n(1) ?? 0) * 60 + (n(3) ?? 0)
+                let start = i == 0 ? g.range.location : m.range.location
+                let end = i == times.count - 1 ? NSMaxRange(g.range) : NSMaxRange(m.range)
+                out.append(Match(range: NSRange(location: start, length: end - start), timeRange: m.range, seconds: seconds))
+            }
         }
+        return out
     }
 
     /// "38:51" or "1:02:05", for lengths in the grid and player.

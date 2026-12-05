@@ -2,13 +2,13 @@ import AppKit
 import EkoCore
 import SwiftUI
 
-/// One recording: player on top, then Transcript · Summary · Chat (PLAN-LIBRARY.md §5).
+/// One recording, on the right of the Library: player on top, then Transcript · Summary · Chat (PLAN-LIBRARY.md §5).
 struct RecordingDetailView: View {
     let item: RecordingItem
     @EnvironmentObject private var library: LibraryModel
     @EnvironmentObject private var notes: NotesModel
     @EnvironmentObject private var recorder: RecorderModel
-    @StateObject private var player = Player()
+    @EnvironmentObject private var player: Player   // shared with the list (LibraryModel.player)
     @StateObject private var files = RecordingFiles()
     @AppStorage("library.fontSize") private var fontSize = 14.0
     @AppStorage("library.follow") private var follow = true
@@ -32,14 +32,12 @@ struct RecordingDetailView: View {
         }
         .navigationTitle("")
         .toolbar { toolbar }
-        .environmentObject(player)
         .task(id: item.url) { await player.load(item) }
         .onAppear {
             files.load(item)
             UICheck.player = player
         }
         .onChange(of: item) { files.load(item) }   // the folder changed (a transcript or summary was written)
-        .onDisappear { player.stop() }
         .background { tabShortcuts }
     }
 
@@ -88,22 +86,6 @@ struct RecordingDetailView: View {
 
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
-        ToolbarItem(placement: .navigation) {
-            Button { library.openedID = nil } label: {
-                HStack(spacing: 5) {
-                    Image(systemName: "chevron.left").font(.system(size: 12, weight: .semibold))
-                    Text("All Recordings").font(.system(size: 13, weight: .medium))
-                }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 4)
-                .foregroundStyle(Theme.accent)
-                .background(Capsule().fill(Theme.accent.opacity(0.13)))
-                .contentShape(Capsule())
-            }
-            .buttonStyle(.plain)
-            .help("Back to all recordings (⌘[)")
-                .keyboardShortcut("[", modifiers: .command)
-        }
         ToolbarItemGroup(placement: .primaryAction) {
             Menu {
                 Button(item.hasTranscript ? "Transcribe Again…" : "Transcribe") { notes.transcribe(item.url) }
@@ -399,8 +381,8 @@ private struct ParticipantsRow: View {
                 .lineLimit(2...8)
                 .focused($focused)
                 .padding(.horizontal, 10).padding(.vertical, 6)
-                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.card))
-                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Theme.hairline))
+                .background(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous).fill(Theme.card))
+                .overlay(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous).strokeBorder(Theme.hairline))
                 .frame(maxWidth: 420)
             HStack(spacing: 10) {
                 Button("Save") { save() }.keyboardShortcut(.return, modifiers: .command)

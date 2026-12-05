@@ -30,14 +30,15 @@ final class LibraryWindowController: NSObject, NSWindowDelegate {
             .environmentObject(recorder)
             .environmentObject(notes)
         let host = NSHostingController(rootView: root)
-        host.sceneBridgingOptions = [.toolbars, .title]   // SwiftUI .toolbar / .navigationTitle drive the window's toolbar
+        host.sceneBridgingOptions = [.toolbars]   // SwiftUI .toolbar drives the window's toolbar; the title stays hidden
         let window = NSWindow(contentViewController: host)
         window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
         window.toolbarStyle = .unified
-        window.title = "Eko"
+        window.title = "Eko"                      // still names the window in the Window menu and Mission Control
+        window.titleVisibility = .hidden          // the toolbar shows the "Eko" masthead instead
         window.isReleasedWhenClosed = false
         window.isRestorable = false
-        window.minSize = NSSize(width: 700, height: 480)
+        window.minSize = NSSize(width: 940, height: 480)
         window.setContentSize(NSSize(width: 1100, height: 720))
         window.center()
         window.setFrameAutosaveName("EkoLibrary")
@@ -53,68 +54,62 @@ final class LibraryWindowController: NSObject, NSWindowDelegate {
     }
 }
 
-/// Sidebar row drawn in the theme's accent (the system list selection would use the system accent colour).
-private struct SidebarItem: View {
-    let title: String
-    let symbol: String
-    let count: Int?
-    let selected: Bool
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 9) {
-                Image(systemName: symbol).font(.system(size: 13, weight: .medium)).frame(width: 18)
-                Text(title).font(.system(size: 13, weight: selected ? .semibold : .regular))
-                    .lineLimit(1).fixedSize()
-                Spacer(minLength: 4)
-                if let count { Text("\(count)").font(.system(size: 11).monospacedDigit()).foregroundStyle(Theme.secondary).lineLimit(1).fixedSize() }
-            }
-            .foregroundStyle(selected ? Theme.accent : Color.primary)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 7)
-            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(selected ? Theme.accent.opacity(0.13) : Color.clear))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-    }
-}
-
+/// Recordings on the left (narrow), the open call or Settings on the right (wide).
 struct LibraryRootView: View {
     @EnvironmentObject private var library: LibraryModel
-    @EnvironmentObject private var notes: NotesModel
+    @AppStorage("libraryDark") private var dark = false
     var body: some View {
         NavigationSplitView {
-            VStack(alignment: .leading, spacing: 2) {
-                SidebarItem(title: "Recordings", symbol: "waveform", count: library.items.count,
-                            selected: library.section == .recordings) { library.section = .recordings }
-                SidebarItem(title: "Settings", symbol: "gearshape", count: nil,
-                            selected: library.section == .settings) { library.section = .settings }
-                Spacer()
-            }
-            .padding(.horizontal, 10)
-            .padding(.top, 8)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background(Theme.sidebar.ignoresSafeArea())
-            .navigationSplitViewColumnWidth(min: 170, ideal: 190, max: 240)
+            RecordingsSidebar()
+                .background(Theme.sidebar.ignoresSafeArea())
+                .navigationSplitViewColumnWidth(min: 380, ideal: 400, max: 560)
         } detail: {
             VStack(spacing: 0) {
-            RecordingNowBar()   // on every page while a call is being recorded
-            switch library.section {
-            case .recordings:
-                if let item = library.opened {
-                    RecordingDetailView(item: item).id(item.id)
-                } else {
-                    RecordingsView()
+                RecordingNowBar()   // on every page while a call is being recorded
+                switch library.section {
+                case .recordings:
+                    if let item = library.opened {
+                        RecordingDetailView(item: item).id(item.id)
+                    } else {
+                        NoCallOpenView()
+                    }
+                case .settings:
+                    SettingsView()
                 }
-            case .settings:
-                SettingsView()
-            }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Theme.canvas.ignoresSafeArea())
             .toolbarBackground(Theme.canvas, for: .windowToolbar)
         }
+        .environmentObject(library.player)
+        .toolbar {
+            ToolbarItem(placement: .navigation) {   // the app's name, always, like a masthead
+                HStack(spacing: 6) {
+                    EkoMark(size: 20)
+                    Text("Eko")
+                        .font(.custom("Didot-Bold", size: 19))
+                        .foregroundStyle(Theme.ink)
+                }
+                .fixedSize()
+            }
+            ToolbarItem(placement: .navigation) {
+                Button { dark.toggle() } label: {
+                    Image(systemName: dark ? "sun.max" : "moon")
+                }
+                .help(dark ? "Light page" : "Dark page")
+            }
+        }
+        .hidingWindowTitle()   // the "Eko" masthead stands in for it
+        .preferredColorScheme(dark ? .dark : .light)   // light cream paper by default, like tdd.cat
         .tint(Theme.accent)
+        .foregroundStyle(Theme.ink)   // newsprint ink, not the system's pure black/white
+        .fontDesign(.serif)           // serif throughout, like tdd.cat's PT Serif / Lora
+    }
+}
+
+private extension View {
+    /// No title text in the toolbar ("Eko", "Settings"): the masthead is the window's only name.
+    @ViewBuilder func hidingWindowTitle() -> some View {
+        if #available(macOS 15.0, *) { toolbar(removing: .title) } else { self }
     }
 }

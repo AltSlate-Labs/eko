@@ -140,6 +140,14 @@ struct LibraryFilterTests {
     @Test func timestampsInText() {
         let found = Timestamp.find(in: "Ship on the 17th [00:12:03], review [05:10] and [1:02:03].")
         #expect(found.map(\.seconds) == [723, 310, 3723])
+        // Lists and three-digit minutes, as chat answers sometimes write them.
+        let list = "yet [011:00, 012:19]. Also [048:38, 049:04, 056:36] and [00:28:25]"
+        let many = Timestamp.find(in: list)
+        #expect(many.map(\.seconds) == [660, 739, 2918, 2944, 3396, 1705])
+        #expect((list as NSString).substring(with: many[0].range) == "[011:00")
+        #expect((list as NSString).substring(with: many[1].range) == "012:19]")
+        #expect((list as NSString).substring(with: many[5].range) == "[00:28:25]")
+        #expect((list as NSString).substring(with: many[5].timeRange) == "00:28:25")
         #expect(Timestamp.short(2331) == "38:51")
         #expect(Timestamp.short(3725) == "1:02:05")
     }

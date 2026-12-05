@@ -26,7 +26,7 @@ enum UICheck {
             if controller.window?.isVisible != true { controller.show() }
             if let name = value("name") { openWhenListed(name, tries: 10) }
             if let tab = LibraryModel.Tab.allCases.first(where: { $0.rawValue.lowercased() == value("tab") }) { library.tab = tab }
-        case "/back": library.openedID = nil
+        case "/back": library.openedID = nil; library.selection = []
         case "/size":   // window width (and height), clamped to the window's minimum
             if let window = controller.window, let w = value("w").flatMap(Double.init) {
                 let h = value("h").flatMap(Double.init) ?? window.frame.height

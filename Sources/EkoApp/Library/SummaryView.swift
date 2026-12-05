@@ -2,15 +2,22 @@ import AppKit
 import EkoCore
 import SwiftUI
 
-/// Text with every `[hh:mm:ss]` turned into a link that plays from there (handled by `seekLinks`).
+/// Text with every time in brackets turned into a link that plays from there (handled by `seekLinks`), written
+/// the same way everywhere ("2:30", "48:38", "1:02:05") in the accent colour and underlined.
 func timeLinked(_ text: String) -> AttributedString {
-    var out = AttributedString(text)
+    let ns = text as NSString
+    var out = AttributedString()
+    var at = 0
     for match in Timestamp.find(in: text) {
-        guard let r = Range(match.range, in: text), let ar = Range(r, in: out) else { continue }
-        out[ar].link = URL(string: "eko-seek:\(match.seconds)")
-        out[ar].foregroundColor = Theme.secondary
-        out[ar].font = .body.monospacedDigit()
+        out += AttributedString(ns.substring(with: NSRange(location: at, length: match.timeRange.location - at)))
+        var link = AttributedString(Timestamp.short(match.seconds))
+        link.link = URL(string: "eko-seek:\(match.seconds)")
+        link.foregroundColor = Theme.accent
+        link.underlineStyle = .single
+        out += link
+        at = NSMaxRange(match.timeRange)
     }
+    out += AttributedString(ns.substring(from: at))
     return out
 }
 
@@ -154,7 +161,7 @@ enum TimeLinks {
     }
 }
 
-/// A time in the call: underlined on hover; a click plays the recording from there.
+/// A time in the call, underlined like every time link; a click plays the recording from there.
 struct TimeLink: View {
     let seconds: TimeInterval
     @EnvironmentObject private var player: Player
@@ -164,7 +171,8 @@ struct TimeLink: View {
         Button { player.seek(to: seconds, play: true) } label: {
             Text(Timestamp.short(seconds))
                 .font(.system(size: 12.5, weight: .medium).monospacedDigit())
-                .underline(hovering)
+                .underline()
+                .opacity(hovering ? 0.75 : 1)
                 .foregroundStyle(Theme.accent)
                 .fixedSize()
         }

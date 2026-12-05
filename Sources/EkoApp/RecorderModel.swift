@@ -61,6 +61,8 @@ final class RecorderModel: ObservableObject {
         hotKey = GlobalHotKey(keyCode: UInt32(kVK_ANSI_R), modifiers: UInt32(cmdKey | optionKey | controlKey)) { [weak self] in
             self?.toggle()
         }
+        // A UI-check copy runs next to the real Eko: it must never record a real call (or grab the hot key).
+        if ProcessInfo.processInfo.environment["EKO_UI_CHECK_DIR"] != nil { hotKey = nil; return }
         detector.onCallStarted = { [weak self] app in Task { @MainActor in self?.callStarted(app) } }
         detector.onCallEnded = { [weak self] app in Task { @MainActor in self?.callEnded(app) } }
         detector.start()
