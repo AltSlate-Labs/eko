@@ -30,18 +30,47 @@ struct EkoApp: App {
     }
 }
 
-/// Bold menu-bar glyphs: heavy waveform when idle (template, adapts to light/dark),
+/// Bold menu-bar glyphs: Eko's studio mic when idle (template, adapts to light/dark),
 /// solid red record dot while recording (hollow until audio is actually flowing).
 enum MenuBarIcon {
     static func image(recording: Bool, capturing: Bool) -> NSImage {
-        let name = recording ? (capturing ? "record.circle.fill" : "record.circle") : "waveform"
-        var config = NSImage.SymbolConfiguration(pointSize: 16, weight: .heavy)
-        if recording { config = config.applying(.init(paletteColors: [.systemRed])) }
-        let image = NSImage(systemSymbolName: name, accessibilityDescription: recording ? "Recording" : "Eko")!
-            .withSymbolConfiguration(config)!
-        image.isTemplate = !recording
+        guard recording else { return mic }
+        let name = capturing ? "record.circle.fill" : "record.circle"
+        let config = NSImage.SymbolConfiguration(pointSize: 16, weight: .heavy).applying(.init(paletteColors: [.systemRed]))
+        let image = NSImage(systemSymbolName: name, accessibilityDescription: "Recording")!.withSymbolConfiguration(config)!
+        image.isTemplate = false   // keep the red
         return image
     }
+
+    /// The app icon's mic (EkoMark's 64-point grid) with bolder strokes so it stays crisp at menu-bar size.
+    private static let mic: NSImage = {
+        let image = NSImage(size: NSSize(width: 18, height: 18), flipped: true) { _ in
+            let k: CGFloat = 0.29
+            func p(_ x: CGFloat, _ y: CGFloat) -> NSPoint { NSPoint(x: (x - 32) * k + 9, y: (y - 31.5) * k + 9) }
+            NSColor.black.setStroke()
+            let capsule = NSBezierPath(roundedRect: NSRect(origin: p(20.5, 3), size: NSSize(width: 23 * k, height: 35 * k)),
+                                       xRadius: 11.5 * k, yRadius: 11.5 * k)
+            capsule.lineWidth = 5.5 * k
+            capsule.stroke()
+            let lines = NSBezierPath()
+            lines.move(to: p(27, 16.5)); lines.line(to: p(37, 16.5))
+            lines.move(to: p(27, 24.5)); lines.line(to: p(37, 24.5))
+            lines.lineWidth = 4 * k
+            lines.lineCapStyle = .round
+            lines.stroke()
+            let stand = NSBezierPath()
+            stand.appendArc(withCenter: p(32, 30), radius: 19 * k, startAngle: 180, endAngle: 0, clockwise: true)
+            stand.move(to: p(32, 49)); stand.line(to: p(32, 58))
+            stand.move(to: p(22, 59)); stand.line(to: p(42, 59))
+            stand.lineWidth = 5.5 * k
+            stand.lineCapStyle = .round
+            stand.stroke()
+            return true
+        }
+        image.isTemplate = true
+        image.accessibilityDescription = "Eko"
+        return image
+    }()
 }
 
 struct MenuContent: View {
@@ -71,7 +100,7 @@ struct MenuContent: View {
             }
         }
         Divider()
-        Button(model.isRecording ? "Stop Recording" : "Start Recording") { model.toggle() }
+        Button(model.isRecording ? "Stop Recording" : "Start Recording") { model.toggle("menu") }
             .disabled(model.isBusy)
             .keyboardShortcut("r")
         Button("Open Library…") { LibraryWindowController.shared.show(.recordings) }
@@ -168,8 +197,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         for url in urls {
             switch url.host ?? url.path.trimmingCharacters(in: CharacterSet(charactersIn: "/")) {
             case "start": Self.model?.start()
-            case "stop": Self.model?.stop()
-            case "toggle": Self.model?.toggle()
+            case "stop": Self.model?.stop("eko://stop")
+            case "toggle": Self.model?.toggle("eko://toggle")
             case "nudge": Self.model?.previewNudge()
             case "library": MainActor.assumeIsolated { LibraryWindowController.shared.show(.recordings) }
             case "settings": MainActor.assumeIsolated { LibraryWindowController.shared.show(.settings) }
