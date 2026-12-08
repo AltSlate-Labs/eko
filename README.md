@@ -23,10 +23,10 @@ earphones, AirPods), on the right.
    curl -fsSL https://raw.githubusercontent.com/AltSlate-Labs/eko/main/scripts/get-eko.sh | sh
    ```
 
-2. Record: click the waveform icon in the menu bar → **Start Recording** (or press **⌃⌥⌘R**),
+2. Record: click the mic icon in the menu bar → **Start Recording** (or press **⌃⌥⌘R**),
    and approve the Microphone and System Audio prompts the first time
    ([First-run setup](#first-run-setup)).
-3. Stop: **Stop Recording** (or ⌃⌥⌘R again). **Open Library…** in the menu lists your calls.
+3. Stop: click the red dot with the timer → **Stop Recording** (or ⌃⌥⌘R again). **Open Library…** in the menu lists your calls.
 4. Optional, for transcripts and summaries: add a free Gemini API key
    ([Transcripts and summaries](#transcripts-and-summaries-optional)).
 
@@ -80,7 +80,7 @@ The script:
    login password once),
 2. builds the app with SwiftPM and signs it,
 3. copies it to `/Applications/Eko.app` (or `~/Applications` if that is not writable),
-4. registers it with Launch Services and Spotlight, and launches it. A waveform icon appears
+4. registers it with Launch Services and Spotlight, and launches it. A mic icon appears
    in the menu bar, and Cmd+Space "Eko" opens it from then on.
 
 Prefer to do it by hand? The same steps are `./scripts/make-signing-cert.sh`,
@@ -153,7 +153,10 @@ summary and answers to questions about it. Everything else works without this.
   Recordings made before 0.1.2 have both sides blended into both channels.
 - **Library**: menu → **Open Library…** (or click Eko in the Dock). Search, play, and open a call
   for its transcript, summary (click a time to play from there), participants and chat.
-- **Icon**: heavy waveform when idle; solid red dot with elapsed time while recording.
+- **Icon**: studio mic when idle; solid red dot with elapsed time while recording (click it to stop).
+  macOS also shows its own orange mic indicator whenever any app uses the microphone; that one
+  opens Apple's Mic Mode panel, not Eko's menu.
+- **Log**: ~/Library/Logs/Eko.log says who stopped each recording (menu, hotkey, URL, call ended).
 - **Updates**: *Check for Updates…* in the menu, or the daily check; see [Update](#update).
 - **Quit** while recording stops and saves first.
 
