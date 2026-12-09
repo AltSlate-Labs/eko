@@ -22,6 +22,12 @@ public struct NotesSettings {
     /// Sides longer than this are sent in pieces, cut at a quiet moment. Each piece is one request, and the
     /// free tier allows 20 requests a day per model, so pieces are as long as tested reliable (39 min).
     public var chunkMinutes: Double = 40
+    /// Who makes transcripts: Gemini (default), or the on-device engine (English only, see LocalEngine).
+    public var transcriptEngine = TranscriptEngine.gemini
+
+    public enum TranscriptEngine: String, CaseIterable {
+        case gemini, local
+    }
 
     public init() {}
 
@@ -43,6 +49,7 @@ public struct NotesSettings {
         if d.object(forKey: "notes.chunkMinutes") != nil, d.double(forKey: "notes.chunkMinutes") >= 1 {
             s.chunkMinutes = d.double(forKey: "notes.chunkMinutes")
         }
+        if let v = d.string(forKey: "notes.transcriptEngine"), let engine = TranscriptEngine(rawValue: v) { s.transcriptEngine = engine }
         return s
     }
 

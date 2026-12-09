@@ -29,9 +29,17 @@ public enum MonoMix {
                       MTAudioProcessingTapGetStorage(tap).assumingMemoryBound(to: Bool.self).pointee else { return }
                 MonoMix.average(UnsafeMutableAudioBufferListPointer(buffers), frames: Int(framesOut.pointee))
             })
+        #if compiler(>=6.4)
+        // The macOS 27 SDK (Swift 6.4) returns the tap as a managed reference.
+        var created: MTAudioProcessingTap?
+        let status = MTAudioProcessingTapCreate(kCFAllocatorDefault, &callbacks, kMTAudioProcessingTapCreationFlag_PostEffects, &created)
+        let made = created
+        #else
         var created: Unmanaged<MTAudioProcessingTap>?
-        guard MTAudioProcessingTapCreate(kCFAllocatorDefault, &callbacks, kMTAudioProcessingTapCreationFlag_PostEffects, &created) == noErr,
-              let tap = created?.takeRetainedValue() else {
+        let status = MTAudioProcessingTapCreate(kCFAllocatorDefault, &callbacks, kMTAudioProcessingTapCreationFlag_PostEffects, &created)
+        let made = created?.takeRetainedValue()
+        #endif
+        guard status == noErr, let tap = made else {
             isFloat.deinitialize(count: 1)
             isFloat.deallocate()
             return nil
