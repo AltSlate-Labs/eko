@@ -9,10 +9,13 @@ public final class NotesPipeline {
         public var summaryOnly = false
         /// Producer named in the transcript header, e.g. "Eko 0.2.0".
         public var producer = "Eko"
-        public init(overwrite: Bool = false, summaryOnly: Bool = false, producer: String = "Eko") {
+        /// Write the transcript only; no summary (the CLI's --transcript-only).
+        public var transcriptOnly = false
+        public init(overwrite: Bool = false, summaryOnly: Bool = false, producer: String = "Eko", transcriptOnly: Bool = false) {
             self.overwrite = overwrite
             self.summaryOnly = summaryOnly
             self.producer = producer
+            self.transcriptOnly = transcriptOnly
         }
     }
 
@@ -93,6 +96,7 @@ public final class NotesPipeline {
         }
         outcome.transcript = transcriptURL
         guard !segments.isEmpty else { throw JobError.emptyTranscript }
+        if options.transcriptOnly { return outcome }
 
         progress(.summarising)
         do {

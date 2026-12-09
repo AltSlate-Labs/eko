@@ -21,7 +21,7 @@ public struct SpeechResult: Codable {
     public var nonLatin: Double
 }
 
-/// Seam 1: speech-to-text. Gemini now; Hex or whisper.cpp later (PLAN-CALL-NOTES.md) without pipeline changes.
+/// Seam 1: speech-to-text: Gemini, or LocalSpeech on this Mac (English).
 public protocol SpeechEngine {
     var info: EngineInfo { get }
     func transcribe(_ part: AudioPart, names: NamesList) async throws -> SpeechResult
@@ -103,6 +103,16 @@ public struct GeminiSpeech: SpeechEngine {
     private func score(_ c: (parsed: TranscriptText.Parsed, nonLatin: Double, pastEnd: Double, paragraphs: Double)) -> Double {
         c.parsed.unparsedFraction + c.pastEnd + c.nonLatin * 10 + c.paragraphs
     }
+}
+
+/// For transcript-only runs, which never ask for a summary.
+public struct NoSummary: SummaryEngine {
+    public struct Unavailable: LocalizedError {
+        public var errorDescription: String? { "No summary engine: summaries need a Gemini API key." }
+    }
+    public var info: EngineInfo { EngineInfo(name: "none", model: "", location: "") }
+    public init() {}
+    public func summarise(prompt: String) async throws -> (text: String, usage: Usage) { throw Unavailable() }
 }
 
 public struct GeminiSummary: SummaryEngine {

@@ -13,6 +13,7 @@ struct SettingsView: View {
     @AppStorage("notes.summaryModel", store: NotesSettings.defaults) private var summaryModel = NotesSettings.defaultModel
     @AppStorage("notes.chatModel", store: NotesSettings.defaults) private var chatModel = NotesSettings.defaultChatModel
     @AppStorage("notes.chunkMinutes", store: NotesSettings.defaults) private var chunkMinutes = 40.0
+    @AppStorage("notes.transcriptEngine", store: NotesSettings.defaults) private var transcriptEngine = NotesSettings.TranscriptEngine.gemini.rawValue
     @State private var keyDraft = ""
     @State private var replacingKey = false
     @State private var keyMessage: String?
@@ -69,6 +70,13 @@ struct SettingsView: View {
                 LabeledContent("Skip calls shorter than", value: "\(Int(minimumSeconds)) seconds")
             }
             .disabled(!notes.auto)
+            Picker("Transcripts made by", selection: $transcriptEngine) {
+                Text("Google Gemini").tag(NotesSettings.TranscriptEngine.gemini.rawValue)
+                Text("This Mac (English calls only)").tag(NotesSettings.TranscriptEngine.local.rawValue)
+            }
+            if transcriptEngine == NotesSettings.TranscriptEngine.local.rawValue {
+                LocalEngineRows(engine: .shared)
+            }
             keyRows
             if let line = notes.statusLine {
                 HStack {
@@ -80,8 +88,13 @@ struct SettingsView: View {
         } header: {
             Text("Transcripts and summaries")
         } footer: {
-            Text("Each call's audio goes to Google Gemini for the transcript, then the text for the summary. Free keys allow about 20 requests a day (an hour-long call uses about 5) and Google may use free-tier data to improve its products; enable billing in AI Studio for no limit and no such use.")
-                .font(.caption).foregroundStyle(Theme.secondary)
+            if transcriptEngine == NotesSettings.TranscriptEngine.local.rawValue {
+                Text("Transcripts are made on this Mac with \(LocalEngine.name): the audio never leaves it and there is no daily limit. It understands English only, so Hindi or Hinglish calls need Gemini, and it does not use your names list. Summaries still use Gemini: only the transcript text is sent.")
+                    .font(.caption).foregroundStyle(Theme.secondary)
+            } else {
+                Text("Each call's audio goes to Google Gemini for the transcript, then the text for the summary. Free keys allow about 20 requests a day (an hour-long call uses about 5) and Google may use free-tier data to improve its products; enable billing in AI Studio for no limit and no such use.")
+                    .font(.caption).foregroundStyle(Theme.secondary)
+            }
         }
     }
 
@@ -219,6 +232,39 @@ struct SettingsView: View {
             LabeledContent("Version", value: Updater.currentVersion)
             if let updater = Updater.current {
                 UpdateRows(updater: updater)
+            }
+        }
+    }
+}
+
+/// The on-device speech engine: install (about 0.5 GB), progress, remove.
+private struct LocalEngineRows: View {
+    @ObservedObject var engine: LocalEngineModel
+
+    var body: some View {
+        if !LocalEngine.isSupportedMac {
+            Label("On-device transcripts need a Mac with Apple silicon (M1 or later).", systemImage: "exclamationmark.triangle")
+                .font(.callout).foregroundStyle(Theme.secondary)
+        } else {
+            LabeledContent("Speech engine") {
+                HStack {
+                    switch engine.phase {
+                    case .installed:
+                        Text("Installed").foregroundStyle(Theme.secondary)
+                        Button("Remove") { engine.remove() }
+                    case .notInstalled, .failed:
+                        Text("\(ByteCountFormatter.string(fromByteCount: LocalEngine.downloadSize, countStyle: .file)) download")
+                            .foregroundStyle(Theme.secondary)
+                        Button("Install") { engine.install() }
+                    case let .installing(fraction):
+                        ProgressView(value: fraction).frame(width: 120)
+                        Text("\(Int(fraction * 100))%").monospacedDigit().foregroundStyle(Theme.secondary)
+                        Button("Cancel") { engine.cancel() }
+                    }
+                }
+            }
+            if case let .failed(message) = engine.phase {
+                Text(message).font(.callout).foregroundStyle(Theme.secondary)
             }
         }
     }

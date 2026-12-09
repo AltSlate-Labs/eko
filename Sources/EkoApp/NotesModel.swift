@@ -159,14 +159,25 @@ final class NotesModel: ObservableObject {
     }
 
     private func run(_ job: NotesJob, key: String) {
-        isRunning = true
         let summaryOnly = job.summaryOnly ?? false
-        statusLine = (summaryOnly ? "Summarising" : "Transcribing") + " \(job.name)…"
-        stageText = summaryOnly ? "Summarising…" : "Transcribing…"
         let settings = NotesSettings.load()
         let client = GeminiClient(key: key)
+        let speech: SpeechEngine
+        if settings.transcriptEngine == .local, !summaryOnly {
+            // Not installed (or an Intel Mac): the job waits for the user's Retry, with the reason in the menu.
+            do { speech = try LocalSpeech() } catch {
+                handle(error, job)
+                refreshStatus()
+                return
+            }
+        } else {
+            speech = GeminiSpeech(client: client, model: settings.transcribeModel, thinkingLevel: settings.thinkingLevel)
+        }
+        isRunning = true
+        statusLine = (summaryOnly ? "Summarising" : "Transcribing") + " \(job.name)…"
+        stageText = summaryOnly ? "Summarising…" : "Transcribing…"
         let pipeline = NotesPipeline(
-            speech: GeminiSpeech(client: client, model: settings.transcribeModel, thinkingLevel: settings.thinkingLevel),
+            speech: speech,
             summary: GeminiSummary(client: client, model: settings.summaryModel, thinkingLevel: settings.summaryThinkingLevel),
             settings: settings)
         let options = NotesPipeline.Options(overwrite: job.overwrite ?? false, summaryOnly: summaryOnly,

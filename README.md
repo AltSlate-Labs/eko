@@ -132,6 +132,20 @@ summary and answers to questions about it. Everything else works without this.
 - **No key?** Recording, the Library and the player work as before. Eko asks for a key once,
   after your first call; calls recorded meanwhile are transcribed once a key is added.
 
+**Transcripts on this Mac (English calls, Apple silicon)**
+
+Settings → *Transcripts made by* → **This Mac (English calls only)**, then **Install** (about
+0.5 GB, downloaded once). Eko then writes transcripts with
+[Cohere Transcribe 2 Nano](https://huggingface.co/handy-computer/cohere-transcribe-2.0-nano-gguf),
+run by [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp); the call's audio is not
+sent anywhere. A 2½-minute test call took about 15 s on an M1 Pro.
+
+- English only: keep Gemini for Hindi or Hinglish calls. The names list is not used.
+- Summaries and chat still use Gemini, so a key is still needed for them; only the transcript text
+  is sent.
+- The engine is saved in `~/Library/Application Support/Eko/engines/`; Settings → **Remove**
+  deletes it. Both downloads are pinned and checked against their SHA-256 before use.
+
 ## Everyday use
 
 - **Start / stop**: menu-bar icon, hotkey ⌃⌥⌘R, or `open eko://start` / `open eko://stop`
@@ -232,6 +246,7 @@ The same engine is available as a CLI. It is not part of the DMG; build it in a 
 .build/release/eko --devices         # default input/output devices
 .build/release/eko --apps            # processes playing audio / using the mic
 .build/release/eko --watch           # print call start/end detections
+.build/release/eko notes --help      # transcripts and summaries (Gemini, or --engine local)
 EKO_DEBUG=1 .build/release/eko   # diagnostics on stderr
 ```
 
@@ -310,6 +325,7 @@ Sources/EkoCore   MicCapture, SystemAudioCapture (tap), MixBus, AudioFileWriter,
 Sources/EkoCore/Notes     Gemini client, transcription and summary pipeline, queue, Keychain
 Sources/EkoCore/Library   recordings list, summary and transcript parsing, chat, participants
 Sources/eko       command-line recorder
+Sources/eko-local-stt     helper process that runs the on-device speech engine (C)
 Sources/EkoApp    SwiftUI menu-bar app, nudge panel, Carbon global hotkey, self-updater
 Sources/EkoApp/Library    Library window: list, player, transcript, summary, chat, settings
 Tests/EkoCoreTests
@@ -321,6 +337,7 @@ scripts/release.sh        universal DMG for GitHub Releases (--local: own certif
 scripts/make-signing-cert.sh   local "Eko Dev" certificate for development builds
 scripts/uninstall.sh
 Resources/Eko.entitlements     hardened-runtime entitlements (microphone only)
+Resources/LocalSTT.entitlements   the helper's entitlement: may load the engine's libraries
 VERSION                   single source of the app version
 PLAN.md               design notes and the options that were considered
 ```
@@ -331,8 +348,9 @@ Recordings and settings stay on your Mac (unless the recordings folder syncs to 
 warns when it does). New recordings and sidecars are created readable only by you, and a
 recordings folder Eko creates is private to you. Network access: the daily update check (a
 request to api.github.com for the latest release, then the DMG download when you choose to
-install; switch it off with *Check for Updates Daily* in the menu), and, only if you add a Gemini
+install; switch it off with *Check for Updates Daily* in the menu), only if you add a Gemini
 key, the calls sent to Google Gemini (generativelanguage.googleapis.com) for transcripts,
-summaries and chat. Recording calls may
+summaries and chat, and, only if you install the on-device engine, its one-time download from
+github.com and huggingface.co. Recording calls may
 require the consent of all participants depending on where you and they are; the app does not
 announce itself. That is on you.

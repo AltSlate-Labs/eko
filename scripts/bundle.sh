@@ -11,6 +11,9 @@ VERSION="${VERSION:-$(tr -d '[:space:]' < VERSION)}"
 # GitHub "owner/name" whose Releases host the DMGs; the in-app updater checks it. Empty disables updates.
 UPDATE_REPO="${UPDATE_REPO-AltSlate-Labs/eko}"
 ENTITLEMENTS="Resources/Eko.entitlements"
+# The on-device transcription helper (Sources/eko-local-stt) has its own, see the file.
+HELPER="eko-local-stt"
+HELPER_ENTITLEMENTS="Resources/LocalSTT.entitlements"
 
 # Signing identity: "Eko Dev" (see scripts/make-signing-cert.sh) when present, else ad-hoc ("-").
 # Ad-hoc signatures change on every build, so macOS re-asks for permissions each time.
@@ -32,13 +35,19 @@ if [[ "${UNIVERSAL:-0}" == "1" ]]; then
   # the Command Line Tools alone, then lipo merges the slices.
   for triple in arm64-apple-macosx x86_64-apple-macosx; do
     swift build -c release --product EkoApp --triple "$triple"
+    swift build -c release --product "$HELPER" --triple "$triple"
   done
   lipo -create -output "$BIN" \
     .build/arm64-apple-macosx/release/EkoApp \
     .build/x86_64-apple-macosx/release/EkoApp
+  lipo -create -output "$APP/Contents/MacOS/$HELPER" \
+    ".build/arm64-apple-macosx/release/$HELPER" \
+    ".build/x86_64-apple-macosx/release/$HELPER"
 else
   swift build -c release --product EkoApp
+  swift build -c release --product "$HELPER"
   cp .build/release/EkoApp "$BIN"
+  cp ".build/release/$HELPER" "$APP/Contents/MacOS/$HELPER"
 fi
 
 [[ -f Resources/AppIcon.icns ]] || ./scripts/make-icns.sh
@@ -85,6 +94,10 @@ echo "APPL????" > "$APP/Contents/PkgInfo"
 # secure timestamp (needed for notarization) only applies to a real Developer ID identity.
 SIGN_FLAGS=(--force --options runtime --entitlements "$ENTITLEMENTS" --identifier "$BUNDLE_ID")
 [[ "$SIGN_IDENTITY" == Developer\ ID\ Application* ]] && SIGN_FLAGS+=(--timestamp)
+# Nested code first: the helper, with its own identifier and entitlements; then the app, which seals it.
+HELPER_FLAGS=(--force --options runtime --entitlements "$HELPER_ENTITLEMENTS" --identifier "${BUNDLE_ID}.local-stt")
+[[ "$SIGN_IDENTITY" == Developer\ ID\ Application* ]] && HELPER_FLAGS+=(--timestamp)
+codesign "${HELPER_FLAGS[@]}" --sign "$SIGN_IDENTITY" "$APP/Contents/MacOS/$HELPER"
 codesign "${SIGN_FLAGS[@]}" --sign "$SIGN_IDENTITY" "$APP"
 codesign --verify --strict --verbose=1 "$APP"
 echo "Built $APP v${VERSION} ($(lipo -archs "$BIN"); signed with: $SIGN_IDENTITY)"
